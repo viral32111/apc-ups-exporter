@@ -3,11 +3,11 @@ name: CI
 on:
   push:
     paths:
-      - 'source/**.go'
-      - 'go.mod'
-      - 'go.sum'
-      - 'Dockerfile'
-      - '.github/workflows/*.yml'
+      - '*/**.go'
+      - go.mod
+      - go.sum
+      - Dockerfile
+      - .github/workflows/*.yml
     branches:
       - '**'
     tags:
@@ -15,7 +15,11 @@ on:
   workflow_dispatch:
 
 env:
+  PROJECT_TITLE: APC UPS Exporter
   PROJECT_NAME: apc-ups-exporter
+
+  ENTRY_POINT: ./source/
+
   DOCKER_REGISTRY_DOMAIN: ghcr.io
   DOCKER_IMAGE_NAME: apc-ups-exporter
 
@@ -25,16 +29,23 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        operatingSystem: [ 'linux', 'windows' ]
-        architecture: [ 'amd64', '386', 'arm64', 'arm' ]
-        library: [ '', 'glibc', 'musl' ]
+        os: [ 'linux', 'windows' ]
+        arch: [ 'amd64', '386', 'arm64', 'arm' ]
+        libc: [ '', 'glibc', 'musl' ]
         exclude:
-          - operatingSystem: windows
-            library: glibc
-          - operatingSystem: windows
-            library: musl
-          - operatingSystem: linux
-            library: ''
+          # glibc/musl is irrelevant for Windows builds
+          - os: windows
+            libc: glibc
+          - os: windows
+            libc: musl
+
+          # glibc/musl is required for Linux builds
+          - os: linux
+            libc: ''
+
+          # 32-bit ARM is no longer supported on Windows
+          - os: windows
+            arch: arm
     permissions:
       contents: read
     steps:
@@ -47,36 +58,44 @@ jobs:
           go-version: '1.22'
 
       - name: Install build tools
-        if: ${{ matrix.library == 'musl' }}
-        run: sudo apt-get install --no-install-recommends --yes musl-tools
+        if: ${{ matrix.libc == 'musl' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes musl-tools
 
-      - name: Create artifact & executable name
+      - name: Construct artifact & executable name
         id: names
         env:
-          PROJECT_NAME: ${{ env.PROJECT_NAME }}
-          OPERATING_SYSTEM: ${{ matrix.operatingSystem }}
-          ARCHITECTURE: ${{ matrix.architecture }}
-          LIBRARY: ${{ matrix.library }}
+          NAME: ${{ env.PROJECT_NAME }}
+          OS: ${{ matrix.os }}
+          ARCH: ${{ matrix.arch }}
+          LIBC: ${{ matrix.libc }}
         uses: actions/github-script@v9
         with:
           script: |
-            const { PROJECT_NAME, OPERATING_SYSTEM, ARCHITECTURE, LIBRARY } = process.env;
+            const { NAME, OS, ARCH, LIBC } = process.env;
 
-            const artifactName = [ PROJECT_NAME, OPERATING_SYSTEM, ARCHITECTURE, LIBRARY ]
+            const artifactName = [ NAME, OS, ARCH, LIBC ]
               .filter( value => value != '' )
               .join( '-' );
 
-            const executableName = artifactName + ( OPERATING_SYSTEM == 'windows' ? '.exe' : '' );
+            const executableName = artifactName + ( OS == 'windows' ? '.exe' : '' );
 
             core.setOutput( 'artifact', artifactName );
             core.setOutput( 'executable', executableName );
 
       - name: Build executable
         env:
-          GOOS: ${{ matrix.operatingSystem }}
-          GOARCH: ${{ matrix.architecture }}
-          CC: ${{ matrix.library == 'musl' && '/usr/bin/musl-gcc' || '' }}
-        run: go build -v -ldflags='-s -w' -o ${{ steps.names.outputs.executable }} ./source/
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+          CC: ${{ matrix.libc == 'musl' && '/usr/bin/musl-gcc' || '' }}
+        run: |
+          VERSION="${GITHUB_SHA::7}"
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            VERSION="${{ github.ref_name }}"
+          fi
+
+          go build -v -ldflags="-s -w -X main.VERSION=${VERSION}" -o ${{ steps.names.outputs.executable }} ${{ env.ENTRY_POINT }}
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
@@ -90,15 +109,14 @@ jobs:
     needs: build
     strategy:
       matrix:
-        distribution: [ 'ubuntu', 'alpine' ]
-        architecture: [ 'amd64', 'arm64' ]
+        distro: [ 'ubuntu', 'alpine' ]
+        arch: [ 'amd64', 'arm64' ]
         include:
-          - distribution: Ubuntu
-            image: ubuntu:24.04
-            library: glibc
-          - distribution: alpine
-            image: alpine:3.20
-            library: musl
+          - distro: ubuntu
+            libc: glibc
+
+          - distro: alpine
+            libc: musl
     permissions:
       contents: read
       packages: write
@@ -112,7 +130,7 @@ jobs:
       - name: Setup Docker
         uses: docker/setup-buildx-action@v4
         with:
-          platforms: linux/${{ matrix.architecture }}
+          platforms: linux/${{ matrix.arch }}
 
       - name: Login to GitHub Container Registry
         if: ${{ github.event_name != 'pull_request' && !startsWith( github.ref_name, 'dependabot/' ) }}
@@ -125,7 +143,7 @@ jobs:
       - name: Download build artifact
         uses: actions/download-artifact@v8
         with:
-          name: ${{ env.PROJECT_NAME }}-linux-${{ matrix.architecture }}-${{ matrix.library }}
+          name: ${{ env.PROJECT_NAME }}-linux-${{ matrix.arch }}-${{ matrix.libc }}
           path: artifact
 
       - name: Create metadata for Docker image
@@ -134,8 +152,8 @@ jobs:
         with:
           images: ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}
           flavor: |
-            latest=${{ matrix.distribution == 'ubuntu' }}
-            suffix=-${{ matrix.distribution }}-${{ matrix.architecture }},onlatest=true
+            latest=${{ matrix.distro == 'alpine' }}
+            suffix=-${{ matrix.libc }}-${{ matrix.arch }},onlatest=true
           tags: |
             type=ref,event=pr
             type=ref,event=branch
@@ -143,7 +161,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}.{{minor}}.{{patch}}
           labels: |
-            org.opencontainers.image.title=APC UPS Exporter (${{matrix.distribution}}-based)
+            org.opencontainers.image.title=${{ env.PROJECT_TITLE }} (${{matrix.distro}})
             org.opencontainers.image.vendor=${{ github.repository_owner }}
             com.docker.extension.publisher-url=https://viral32111.com
 
@@ -155,12 +173,11 @@ jobs:
           context: artifact
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
-          platforms: linux/${{ matrix.architecture }}
+          platforms: linux/${{ matrix.arch }}
+          target: ${{ matrix.libc }}
           provenance: false
           no-cache: true
           pull: true
-          build-args: |
-            BASE_IMAGE=${{ matrix.image }}
 
   maintenance:
     name: Maintenance
@@ -184,81 +201,54 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      #- name: Combine Docker image tags
-      #  uses: viral32111/fat-manifest@v1
-      #  with:
-      #    image: ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}
-      #    tags: |
-      #      type=latest,variants=ubuntu;alpine,architectures=amd64;arm64
-      #      type=ref,event=branch,variants=ubuntu;alpine,architectures=amd64;arm64
-      #      type=semver,pattern={{major}},variants=ubuntu;alpine,architectures=amd64;arm64
-      #      type=semver,pattern={{major}}.{{minor}},variants=ubuntu;alpine,architectures=amd64;arm64
-      #      type=semver,pattern={{major}}.{{minor}}.{{patch}},variants=ubuntu;alpine,architectures=amd64;arm64
-      #      type=latest,variants=ubuntu,architectures=amd64;arm64
-
-          # latest-ubuntu-amd64, latest-ubuntu-arm64 > latest-ubuntu
-          # latest-alpine-amd64, latest-alpine-arm64 > latest-alpine
-
-          # main-ubuntu-amd64, main-ubuntu-arm64 > main-ubuntu
-          # main-alpine-amd64, main-alpine-arm64 > main-alpine
-
-          # 1.0.0-ubuntu-amd64, 1.0.0-ubuntu-arm64 > 1.0.0-ubuntu
-          # 1.0.0-alpine-amd64, 1.0.0-alpine-arm64 > 1.0.0-alpine
-          # 1.0-ubuntu-amd64, 1.0-ubuntu-arm64 > 1.0-ubuntu
-          # 1.0-alpine-amd64, 1.0-alpine-arm64 > 1.0-alpine
-          # 1-ubuntu-amd64, 1-ubuntu-arm64 > 1-ubuntu
-          # 1-alpine-amd64, 1-alpine-arm64 > 1-alpine
-
-          # latest-ubuntu-amd64, latest-ubuntu-amd64 > latest
-
       - name: Create Docker image manifests
         run: |
           docker manifest create ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest \
-            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu-amd64 \
-            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu-arm64
+            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc-amd64 \
+            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc-arm64
           docker manifest annotate --os linux --arch amd64 \
             ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu-amd64
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc-amd64
           docker manifest annotate --os linux --arch arm64 \
             ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu-arm64
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc-arm64
 
-          docker manifest create ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu \
-            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu-amd64 \
-            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu-arm64
+          docker manifest create ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc \
+            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc-amd64 \
+            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc-arm64
           docker manifest annotate --os linux --arch amd64 \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu-amd64
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc \
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc-amd64
           docker manifest annotate --os linux --arch arm64 \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu-arm64
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc \
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc-arm64
 
-          docker manifest create ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-ubuntu \
-            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-ubuntu-amd64 \
-            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-ubuntu-arm64
+          docker manifest create ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-glibc \
+            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-glibc-amd64 \
+            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-glibc-arm64
           docker manifest annotate --os linux --arch amd64 \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-ubuntu \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-ubuntu-amd64
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-glibc \
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-glibc-amd64
           docker manifest annotate --os linux --arch arm64 \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-ubuntu \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-ubuntu-arm64
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-glibc \
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-glibc-arm64
 
-          docker manifest create ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-alpine \
-            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-alpine-amd64 \
-            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-alpine-arm64
+          docker manifest create ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-musl \
+            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-musl-amd64 \
+            --amend ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-musl-arm64
           docker manifest annotate --os linux --arch amd64 \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-alpine \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-alpine-amd64
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-musl \
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-musl-amd64
           docker manifest annotate --os linux --arch arm64 \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-alpine \
-            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-alpine-arm64
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-musl \
+            ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-musl-arm64
 
       - name: Push Docker image manifests
         run: |
           docker manifest push ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest
-          docker manifest push ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-ubuntu
-          docker manifest push ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-ubuntu
-          docker manifest push ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-alpine
+          docker manifest push ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:latest-glibc
+          docker manifest push ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-glibc
+          docker manifest push ${{ env.DOCKER_REGISTRY_DOMAIN }}/${{ github.repository_owner }}/${{ env.DOCKER_IMAGE_NAME }}:${{ github.ref_name }}-musl
 
       - name: Delete stale Docker images
         if: ${{ github.event_name != 'pull_request' && !startsWith( github.ref_name, 'dependabot/' ) }}
@@ -267,7 +257,7 @@ jobs:
           package-type: container
           package-name: ${{ env.DOCKER_IMAGE_NAME }}
           delete-only-untagged-versions: true
-          min-versions-to-keep: 1
+          min-versions-to-keep: 3
           ignore-versions: latest
 
   release:

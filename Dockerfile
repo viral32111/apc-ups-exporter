@@ -1,17 +1,61 @@
 # syntax=docker/dockerfile:1
 
-# Start from the provided image
-ARG BASE_IMAGE=alpine:3.20
-FROM ghcr.io/viral32111/${BASE_IMAGE}
+# References to base distro images
+ARG ALPINE_VERSION=3 UBUNTU_VERSION=26.04
+FROM alpine:${ALPINE_VERSION} AS musl-base
+FROM ubuntu:${UBUNTU_VERSION} AS glibc-base
 
-# Add the binary from the context directory
-COPY --chown=0:0 --chmod=755 ./* /usr/local/bin/apc-ups-exporter
+#################################################################################################
 
-# Switch to the regular user
-USER ${USER_ID}:${USER_ID}
+# docker buildx build --pull --file Dockerfile --target musl --tag ghcr.io/viral32111/apc-ups-exporter:latest-musl .
+# docker container run --publish 5000:5000 --rm ghcr.io/viral32111/apc-ups-exporter:latest-musl
 
-# Publish the default metrics port
+# Minimal image for musl compatibility
+FROM scratch AS musl
+
+# https://docs.docker.com/engine/reference/builder/#automatic-platform-args-in-the-global-scope
+ARG TARGETARCH
+
+# Copy dependent libraries
+COPY --from=musl-base --chown=0:0 --chmod=755 /lib/ld-musl-*.so.1 /lib/
+COPY --from=musl-base --chown=0:0 --chmod=755 /lib/libc.musl-*.so.1 /lib/
+
+# Copy built binary from context
+COPY --chown=0:0 --chmod=755 *-linux-${TARGETARCH}-musl /usr/local/bin/apc-ups-exporter
+
+# Downprivilege to nobody:nogroup
+USER 65534:65534
+
+# Publish HTTP server port
 EXPOSE 5000/tcp
 
-# Launch the exporter
+# Launch the metrics exporter
+ENTRYPOINT [ "apc-ups-exporter" ]
+
+#################################################################################################
+
+# docker buildx build --pull --file Dockerfile --target glibc --tag ghcr.io/viral32111/apc-ups-exporter:latest-glibc .
+# docker container run --publish 5000:5000 --rm ghcr.io/viral32111/apc-ups-exporter:latest-glibc
+
+# Minimal image for glibc compatibility
+FROM scratch AS glibc
+
+# https://docs.docker.com/engine/reference/builder/#automatic-platform-args-in-the-global-scope
+ARG TARGETARCH
+
+# Copy dependent libraries
+COPY --from=glibc-base --chown=0:0 --chmod=755 /lib64/ld-linux-*.so.2 /lib64/
+COPY --from=glibc-base --chown=0:0 --chmod=755 /usr/lib/*-linux-gnu/libc.so.6 /usr/lib/
+COPY --from=glibc-base --chown=0:0 --chmod=755 /usr/lib/*-linux-gnu/libresolv.so.2 /usr/lib/
+
+# Copy built binary from context
+COPY --chown=0:0 --chmod=755 *-linux-${TARGETARCH}-glibc /usr/local/bin/apc-ups-exporter
+
+# Downprivilege to nobody:nogroup
+USER 65534:65534
+
+# Publish HTTP server port
+EXPOSE 5000/tcp
+
+# Launch the metrics exporter
 ENTRYPOINT [ "apc-ups-exporter" ]

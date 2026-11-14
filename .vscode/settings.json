@@ -1,15 +1,113 @@
 {
+	// Title
+	"window.title": "APC UPS Exporter",
+
+	// Format on file save
 	"[go]": {
-		"editor.formatOnSave": false,
+		"editor.formatOnSave": true,
+		"editor.formatOnSaveMode": "file",
+
+		"editor.defaultFormatter": "golang.go",
+
 		"editor.codeActionsOnSave": {
-			"source.organizeImports": "never"
+			"source.organizeImports": "explicit",
+			"source.removeUnusedImports": "explicit"
 		}
 	},
 
+	// Indent with tabs by default
+	"editor.detectIndentation": true,
+	"editor.insertSpaces": false,
+	"editor.indentSize": "tabSize",
+	"editor.tabSize": 4,
+
+	// Indent with spaces in YAML files
+	"[yaml]": { "editor.insertSpaces": true, "editor.tabSize": 2 },
+
+	// Force file format
+	"files.eol": "\n",
+	"files.encoding": "utf8",
+	"files.insertFinalNewline": true,
+
+	// Force file type associations
+	"files.associations": { "**/*.env*": "dotenv" },
+
+	// Show & trim unnecessary whitespace
+	"editor.renderWhitespace": "trailing", // Preferred for Go's formatting
+	"editor.trimAutoWhitespace": true,
+	"files.trimTrailingWhitespace": true,
+	"files.trimFinalNewlines": true,
+
+	// Close strings, comments & brackets
+	"editor.autoClosingQuotes": "always",
+	"editor.autoClosingComments": "always",
+	"editor.autoClosingBrackets": "always",
+
+	// Show parameter names & enum values
+	"editor.inlayHints.enabled": "on",
+
+	// Highlight matching brackets
+	"editor.bracketPairColorization.enabled": true,
+
+	// Show color picker next to RGB/hex codes
+	"editor.colorDecorators": true,
+
+	// Smoother animations
+	"editor.smoothScrolling": true,
+	"editor.cursorBlinking": "smooth",
+	"editor.cursorStyle": "line-thin",
+	"editor.cursorSmoothCaretAnimation": "on",
+	"terminal.integrated.smoothScrolling": true,
+	"workbench.list.smoothScrolling": true,
+
+	// IntelliSense
+	"editor.inlineSuggest.enabled": true,
+
+	// Pin tabs
+	"workbench.editor.pinnedTabsOnSeparateRow": true,
+	"workbench.editor.preventPinnedEditorClose": "never",
+	"workbench.editor.pinnedTabSizing": "normal",
+	"workbench.editor.showTabs": "multiple",
+
+	// Check code, configs & docs for spelling mistakes
 	"cSpell.language": "en-GB",
+	"cSpell.files": ["**/*.go", "**/*.md"],
 	"cSpell.words": [
-		"apcupsd",
-		"promauto",
-		"promhttp"
-	]
+		"GOARCH",
+		"GOOS"
+	],
+
+	// Custom colours
+	"workbench.colorCustomizations": {
+		"titleBar.activeBackground": "#ffffff",
+		"titleBar.activeForeground": "#000000",
+		"titleBar.inactiveBackground": "#efefef",
+		"titleBar.inactiveForeground": "#000000",
+
+		"statusBar.background": "#ffffff",
+		"statusBar.foreground": "#000000",
+		"statusBar.inactiveBackground": "#efefef",
+		"statusBarItem.hoverBackground": "#efefef",
+		"statusBarItem.hoverForeground": "#000000",
+		"statusBarItem.remoteBackground": "#efefef",
+		"statusBarItem.remoteForeground": "#000000",
+
+		"activityBar.background": "#ffffff",
+		"activityBar.foreground": "#000000",
+		"activityBar.inactiveForeground": "#000000",
+
+		"modernActivityBar.border": "#000000",
+
+		"modernActivityBarItem.activeBackground": "#efefef",
+		"modernActivityBarItem.activeForeground": "#000000",
+
+		"modernActivityBarItem.hoverBackground": "#efefef",
+		"modernActivityBarItem.hoverForeground": "#000000",
+
+		"activityBarBadge.background": "#000000",
+		"activityBarBadge.foreground": "#ffffff",
+
+		"commandCenter.foreground": "#000000",
+		"commandCenter.border": "#000000"
+	}
 }

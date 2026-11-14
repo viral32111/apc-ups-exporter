@@ -15,7 +15,7 @@ I test this against my [APC Back-UPS 850VA (BE850G2-UK)](https://www.apc.com/sho
 
 ## 📥 Usage
 
-Download the [latest release](https://github.com/viral32111/apc-ups-exporter/releases/latest) for your platform. There are builds available for Linux and Windows, on 32-bit and 64-bit architectures of x86 and ARM. There are extra Linux builds to accommodate glibc and musl libraries.
+Download the [latest release](https://github.com/viral32111/apc-ups-exporter/releases/latest) for your platform. There are prebuilt binaries for Linux and Windows, covering both 32-bit and 64-bit architectures of x86 and ARM. There are additional Linux builds to accommodate glibc and musl systems.
 
 The utility does not expect any command-line arguments. There are sensible defaults in place, so it *should* run without any configuration. However, functionality can be changed using the optional command-line flags below.
 
@@ -32,21 +32,10 @@ Use the `--help` (`-h`) flag for more information.
 
 ### 🐳 Docker
 
-Alternatively, there is a [Docker image](https://github.com/users/viral32111/packages/container/package/apc-ups-exporter) available for Linux.
+There are [Docker images](https://github.com/users/viral32111/packages/container/package/carbon-intensity-exporter) available for Linux, with variants for glibc (Ubuntu) and musl (Alpine Linux):
 
-The image is based on [Ubuntu](https://ubuntu.com) (`ghcr.io/viral32111/apc-ups-exporter:latest-ubuntu`) weighing in at roughly 130 MiB. However, there is a variant based on [Alpine Linux](https://alpinelinux.org) (`ghcr.io/viral32111/apc-ups-exporter:latest-alpine`) which is much lighter at roughly 20 MiB.
-
-Run the command below to download the image and create a container. Replace the `:latest` tag with your desired variant (e.g., `:1.2.0-ubuntu`, `:main-alpine`, etc.).
-
-```bash
-docker container run \
-	--name apc-ups-exporter \
-	--network host \
-	--detach \
-	ghcr.io/viral32111/apc-ups-exporter:1
-```
-
-The host's networking stack is often required to connect to the daemon's Network Information Server.
+ * `ghcr.io/viral32111/carbon-intensity-exporter:1.2-musl`
+ * `ghcr.io/viral32111/carbon-intensity-exporter:1.2-glibc`
 
 ## 🖼️ Examples
 
@@ -71,60 +60,89 @@ Connected to the Network Information Server.
  Waiting 15 seconds for next collection..
 ```
 
-## 📰 Metrics
+## 📊 Metrics
 
-The following Prometheus metrics are exported:
+All metrics are `0` until the first status has been fetched from the Network Information Server.
 
-### Status
+### 📡 Device Status
 
-* `ups_status`
+* `ups_status`: Current status of the UPS (`1`: online, `2`: on battery, `-1`: any other status).
+* `ups_temperature_celsius`: Current internal temperature of the UPS in degrees Celsius.
 
-### Temperature
+### 🔌 Power
 
-* `ups_temperature_celsius`
+* `ups_power_input_expect_voltage`: Input voltage the UPS is configured to expect, in volts.
+* `ups_power_output_maximum_wattage`: Maximum power the UPS is designed to supply, in watts.
+* `ups_power_line_voltage`: Current line voltage in volts.
+* `ups_power_line_maximum_voltage`: Maximum line voltage in volts since the last status.
+* `ups_power_line_minimum_voltage`: Minimum line voltage in volts since the last status.
+* `ups_power_line_frequency_hertz`: Current line frequency in hertz.
+* `ups_power_output_voltage`: Voltage the UPS is currently supplying to your equipment, in volts.
+* `ups_power_load_percent`: Load on the UPS as a percentage of its capacity, as estimated by the UPS.
 
-### Power
+### 🔋 Battery
 
-* `ups_power_input_expect_voltage`
-* `ups_power_output_maximum_wattage`
-* `ups_power_line_voltage`
-* `ups_power_line_maximum_voltage`
-* `ups_power_line_minimum_voltage`
-* `ups_power_line_frequency_hertz`
-* `ups_power_output_voltage`
-* `ups_power_load_percent`
+* `ups_battery_output_expect_voltage`: Nominal output voltage of the battery, in volts.
+* `ups_battery_output_actual_voltage`: Current output voltage of the battery in volts.
+* `ups_battery_time_spent_latest_seconds`: Time in seconds spent on battery during the current outage, or `0` if on mains power.
+* `ups_battery_time_spent_total_seconds`: Total time in seconds spent on battery since the daemon started.
+* `ups_battery_remaining_charge_percent`: Remaining charge of the battery as a percentage.
+* `ups_battery_remaining_time_minutes`: Remaining runtime on battery in minutes, as estimated by the UPS.
+* `ups_battery_low_threshold_minutes`: Remaining runtime in minutes below which the UPS signals a low battery, which makes the daemon force an immediate shutdown.
+* `ups_battery_count`: Number of external batteries configured, which helps the UPS estimate the remaining runtime more accurately.
 
-### Battery
+### 🖥️ Daemon
 
-* `ups_battery_output_actual_voltage`
-* `ups_battery_time_spent_latest_seconds`
-* `ups_battery_time_spent_total_seconds`
-* `ups_battery_remaining_charge_percent`
-* `ups_battery_remaining_time_minutes`
-* `ups_battery_low_threshold_minutes`
-* `ups_battery_count`
+These come from the `apcupsd` daemon's configuration, not from the UPS itself.
 
-### Daemon
+* `ups_daemon_remaining_charge_percent`: Remaining battery charge percentage below which the daemon shuts down the system (`BATTERYLEVEL`).
+* `ups_daemon_remaining_time_minutes`: Remaining runtime in minutes at or below which the daemon shuts down the system (`MINUTES`).
+* `ups_daemon_timeout_minutes`: Maximum time in minutes on battery before the daemon shuts down the system, `0` if disabled (`TIMEOUT`).
+* `ups_daemon_transfer_count`: Number of transfers to battery since the daemon started.
+* `ups_daemon_start_timestamp`: Unix timestamp of when the daemon was started.
 
-* `ups_daemon_remaining_charge_percent`
-* `ups_daemon_remaining_time_minutes`
-* `ups_daemon_timeout_minutes`
-* `ups_daemon_transfer_count`
-* `ups_daemon_start_timestamp`
+## 🧰 Development
+
+Run the application with `go run ./source/`.
+
+## 🛠️ Building
+
+Run the relevant build command below, assuming you're on a Linux 64-bit (glibc) system.
+
+### Linux 64-bit (glibc)
+
+```bash
+GOOS=linux GOARCH=amd64 \
+	go build -o apc-ups-exporter-v0.0.0-linux-amd64-glibc ./source/
+```
+
+### Linux 64-bit (musl)
+
+```bash
+CC=x86_64-linux-musl-gcc CXX=x86_64-linux-musl-g++ CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
+	go build -o apc-ups-exporter-v0.0.0-linux-amd64-musl ./source/
+```
+
+### Windows 64-bit
+
+```bash
+GOOS=windows GOARCH=amd64 \
+	go build -o apc-ups-exporter-v0.0.0-windows-amd64.exe ./source/
+```
 
 ## ⚖️ License
 
-Copyright (C) 2022 [viral32111](https://viral32111.com).
+Copyright (C) 2026 [viral32111](https://viral32111.com).
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
+> This program is free software: you can redistribute it and/or modify
+> it under the terms of the GNU Affero General Public License as
+> published by the Free Software Foundation, either version 3 of the
+> License, or (at your option) any later version.
 
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
+> This program is distributed in the hope that it will be useful,
+> but WITHOUT ANY WARRANTY; without even the implied warranty of
+> MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+> GNU Affero General Public License for more details.
 
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see https://www.gnu.org/licenses.
+> You should have received a copy of the GNU Affero General Public License
+> along with this program. If not, see https://www.gnu.org/licenses.
