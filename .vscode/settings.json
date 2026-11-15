@@ -73,8 +73,14 @@
 	"cSpell.language": "en-GB",
 	"cSpell.files": ["**/*.go", "**/*.md"],
 	"cSpell.words": [
+		"APCUPS",
+		"BATTERYLEVEL",
+		"errgroup",
 		"GOARCH",
-		"GOOS"
+		"godotenv",
+		"GOOS",
+		"ldflags",
+		"libc"
 	],
 
 	// Custom colours

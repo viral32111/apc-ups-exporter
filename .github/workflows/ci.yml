@@ -18,7 +18,7 @@ env:
   PROJECT_TITLE: APC UPS Exporter
   PROJECT_NAME: apc-ups-exporter
 
-  ENTRY_POINT: ./source/
+  ENTRY_POINT: ./cmd/apc-ups-exporter/main.go
 
   DOCKER_REGISTRY_DOMAIN: ghcr.io
   DOCKER_IMAGE_NAME: apc-ups-exporter
@@ -44,7 +44,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version: '1.22'
+          go-version: '1.27'
 
       - name: Construct artifact & executable name
         id: names

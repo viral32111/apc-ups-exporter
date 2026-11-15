@@ -1,4 +1,4 @@
-# APC UPS Exporter
+# 🔋 APC UPS Exporter
 
 [![CI](https://github.com/viral32111/apc-ups-exporter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/viral32111/apc-ups-exporter/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/viral32111/apc-ups-exporter/actions/workflows/codeql.yml/badge.svg)](https://github.com/viral32111/apc-ups-exporter/actions/workflows/codeql.yml)
@@ -17,18 +17,9 @@ I test this against my [APC Back-UPS 850VA (BE850G2-UK)](https://www.apc.com/sho
 
 Download the [latest release](https://github.com/viral32111/apc-ups-exporter/releases/latest) for your platform. There are prebuilt binaries for Linux and Windows, covering both 32-bit and 64-bit architectures of x86 and ARM. **Linux builds are static with no libc dependency, thus work on both glibc & musl systems.**
 
-The utility does not expect any command-line arguments. There are sensible defaults in place, so it *should* run without any configuration. However, functionality can be changed using the optional command-line flags below.
+The exporter is configured entirely with environment variables, all of which are optional. There are sensible defaults in place, so it *should* run without any configuration if the Network Information Server is on the same machine. See the Configuration section below.
 
-* `--nis-address <string>`: The Network Information Server's IPv4 address. Defaults to `127.0.0.1`.
-* `--nis-port <number>`: The Network Information Server's TCP port number. Defaults to `3551`.
-* `--metrics-address <string>`: The listening IPv4 address for the Prometheus HTTP metrics server. Defaults to `127.0.0.1`.
-* `--metrics-port <number>`: The listening TCP port number for the Prometheus HTTP metrics server. Defaults to `5000`.
-* `--metrics-path <string>`: The HTTP path to the metrics page. Defaults to `/metrics`.
-* `--metrics-interval <string>`: The number of seconds to wait between collecting metrics. Defaults to `15`.
-
-These flags can be prefixed with either a single (`-`) or double (`--`) hyphen.
-
-Use the `--help` (`-h`) flag for more information.
+Use the `--usage` (`-u`) flag for the full list of options, and the `--version` (`-v`) flag to print the version.
 
 ### 🐳 Docker
 
@@ -42,32 +33,18 @@ There is a Docker image for Linux at [`ghcr.io/viral32111/apc-ups-exporter`](htt
 | `:main` | Yes | Yes | Yes | Not recommended unless actively testing. |
 | `:latest` | Yes | Yes | Yes | Not recommended unless actively testing. |
 
-## 🖼️ Examples
-
-Serve metrics at `/metrics` the default loopback port `5000` using data fetched every 15 seconds from the Network Information Server at `192.168.0.5` on the default port `3551`:
-
-```
-$ apc-ups-exporter --nis-address 192.168.0.5
-The configured Network Information Server is: 192.168.0.5:3551.
-
-Resetting all metrics...
-Starting background metrics collection...
-Serving metrics page at http://127.0.0.1:5000/metrics...
-
-Connected to the Network Information Server.
- Fetched status from the Network Information Server.
-	Updated the status metric.
-	Updated the temperature metric.
-	Updated the power metrics.
-	Updated the battery metrics.
-	Updated the daemon metrics.
- Disconnected from the Network Information Server.
- Waiting 15 seconds for next collection..
+```bash
+docker container run \
+	--name apc-ups-exporter \
+	--network host \
+	--env APCUPS_NIS_ADDRESS=127.0.0.1 \
+	--rm \
+	ghcr.io/viral32111/apc-ups-exporter:1.2
 ```
 
 ## 📊 Metrics
 
-All metrics are `0` until the first status has been fetched from the Network Information Server.
+A metric is not exposed until the first status has been successfully fetched from the Network Information Server. If a later fetch fails, a warning is logged and the metrics keep their last known values until the next successful fetch.
 
 ### 📡 Device Status
 
@@ -106,9 +83,34 @@ These come from the `apcupsd` daemon's configuration, not from the UPS itself.
 * `ups_daemon_transfer_count`: Number of transfers to battery since the daemon started.
 * `ups_daemon_start_timestamp`: Unix timestamp of when the daemon was started.
 
+## ⚙️ Configuration
+
+All configuration is via environment variables for easy deployment with Docker. See [`.env.example`](/.env.example). A variable that is set to an invalid value is an error, the exporter will refuse to start.
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `APCUPS_LOG_LEVEL` | String | Minimum level of logs to print (`debug`, `info`, `warn`, `error`). | `info` |
+| `APCUPS_HTTP_ADDRESS` | String | IP address to listen for HTTP requests on. | `127.0.0.1` |
+| `APCUPS_HTTP_PORT` | Number | TCP port to listen for HTTP requests on (`1` to `65535`). | `5000` |
+| `APCUPS_METRICS_PATH` | String | HTTP path to expose Prometheus metrics on. Must start with `/`, must not end with `/` (unless it is just `/`), and must not contain whitespace. | `/metrics` |
+| `APCUPS_METRICS_INTERVAL` | Duration | How long to wait between collecting metrics from the Network Information Server, e.g. `15s` or `1m`. Must be greater than zero. | `15s` |
+| `APCUPS_METRICS_GO_BUILTIN` | Boolean | Whether to include Go runtime & process metrics. | `false` |
+| `APCUPS_NIS_ADDRESS` | String | IPv4 address of the apcupsd Network Information Server. | `127.0.0.1` |
+| `APCUPS_NIS_PORT` | Number | TCP port of the apcupsd Network Information Server (`1` to `65535`). | `3551` |
+
+### 🚩 Flags
+
+| Flag | Description |
+| --- | --- |
+| `-v`, `--version` | Print the version & exit. |
+| `-u`, `--usage` | Show the usage message & exit. `-h` and `--help` are aliases. |
+
+The flags that used to configure the exporter (`--nis-address`, `--nis-port`, `--metrics-address`, `--metrics-port`, `--metrics-path` and `--metrics-interval`) have been replaced by the environment variables above.
+
 ## 🧰 Development
 
-Run the application with `go run ./source/`.
+1. Copy the [`.env.example`](/.env.example) file to `.env` and populate accordingly.
+2. Run the application with `go run ./cmd/apc-ups-exporter/main.go`.
 
 ## 🛠️ Building
 
@@ -118,14 +120,14 @@ Run the relevant build command below, assuming you're on a Linux system.
 
 ```bash
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 \
-	go build -v -ldflags="-s -w -X main.VERSION=0.0.0" -o apc-ups-exporter-v0.0.0-linux-amd64 ./source/
+	go build -v -ldflags="-s -w -X main.VERSION=0.0.0" -o apc-ups-exporter-v0.0.0-linux-amd64 ./cmd/apc-ups-exporter/main.go
 ```
 
 ### Windows 64-bit
 
 ```bash
 GOOS=windows GOARCH=amd64 \
-	go build -v -ldflags="-s -w -X main.VERSION=0.0.0" -o apc-ups-exporter-v0.0.0-windows-amd64.exe ./source/
+	go build -v -ldflags="-s -w -X main.VERSION=0.0.0" -o apc-ups-exporter-v0.0.0-windows-amd64.exe ./cmd/apc-ups-exporter/main.go
 ```
 
 ## ⚖️ License

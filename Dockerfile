@@ -18,6 +18,9 @@ COPY --chown=0:0 --chmod=755 *-linux-${TARGETARCH} /usr/local/bin/apc-ups-export
 # Downprivilege to nobody:nogroup
 USER 65534:65534
 
+# Default configuration
+ENV APCUPS_HTTP_ADDRESS=0.0.0.0
+
 # Publish HTTP server port
 EXPOSE 5000/tcp
 
