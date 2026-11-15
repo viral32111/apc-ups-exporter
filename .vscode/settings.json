@@ -80,7 +80,8 @@
 		"godotenv",
 		"GOOS",
 		"ldflags",
-		"libc"
+		"libc",
+		"UPSNAME"
 	],
 
 	// Custom colours

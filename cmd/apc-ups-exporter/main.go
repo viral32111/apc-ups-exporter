@@ -26,6 +26,14 @@ var VERSION = "0.0.0"
 
 const NIS_TIMEOUT = 5 * time.Second
 
+func formatDate(date time.Time) string {
+	if date.IsZero() {
+		return ""
+	}
+
+	return date.Format(time.DateOnly)
+}
+
 // Updates the metrics with the latest status from the NIS
 func updateMetrics(nisAddress net.IP, nisPort int) error {
 	// Create an empty structure
@@ -46,49 +54,67 @@ func updateMetrics(nisAddress net.IP, nisPort int) error {
 	}
 	slog.Debug("Fetched status from the Network Information Server")
 
+	identity := []string{
+		status.UPS.Name,
+		status.UPS.ModelName,
+		status.UPS.SerialNumber,
+		status.Daemon.SystemName,
+	}
+
 	// Update status metric
+	statusLabels := append(append([]string{}, identity...),
+		status.UPS.FirmwareRevision,
+		status.Daemon.Version,
+		status.Daemon.Driver,
+		status.Daemon.Configuration.ManagementCable,
+		status.Daemon.Configuration.OperatingMode,
+		status.UPS.LineVoltageFluctuationSensitivity,
+		formatDate(status.UPS.ManufacturedAt),
+		formatDate(status.UPS.Battery.LastReplacementDate),
+	)
+	metrics.Status.Reset()
 	switch status.UPS.StatusText {
 	case "ONLINE":
-		metrics.Status.WithLabelValues().Set(1)
+		metrics.Status.WithLabelValues(statusLabels...).Set(1)
 	case "ONBATT":
-		metrics.Status.WithLabelValues().Set(2)
+		metrics.Status.WithLabelValues(statusLabels...).Set(2)
 	default:
-		metrics.Status.WithLabelValues().Set(-1)
+		metrics.Status.WithLabelValues(statusLabels...).Set(-1)
 	}
 	slog.Debug("Updated the status metric")
 
 	// Update temperature metric
-	metrics.Temperature.WithLabelValues().Set(status.UPS.Temperature)
+	metrics.Temperature.WithLabelValues(identity...).Set(status.UPS.Temperature)
 	slog.Debug("Updated the temperature metric")
 
 	// Update power metrics
-	metrics.PowerInputExpectVoltage.WithLabelValues().Set(status.UPS.Expect.MainsInputVoltage)
-	metrics.PowerOutputWattage.WithLabelValues().Set(status.UPS.Expect.PowerOutputWattage)
-	metrics.PowerLineVoltage.WithLabelValues().Set(status.UPS.LineVoltage)
-	metrics.PowerMaximumLineVoltage.WithLabelValues().Set(status.UPS.MaximumLineVoltage)
-	metrics.PowerMinimumLineVoltage.WithLabelValues().Set(status.UPS.MinimumLineVoltage)
-	metrics.PowerLineFrequency.WithLabelValues().Set(status.UPS.LineFrequency)
-	metrics.PowerOutputVoltage.WithLabelValues().Set(status.UPS.OutputVoltage)
-	metrics.PowerLoadPercent.WithLabelValues().Set(status.UPS.LoadPercent)
+	metrics.PowerInputExpectVoltage.WithLabelValues(identity...).Set(status.UPS.Expect.MainsInputVoltage)
+	metrics.PowerOutputWattage.WithLabelValues(identity...).Set(status.UPS.Expect.PowerOutputWattage)
+	metrics.PowerLineVoltage.WithLabelValues(identity...).Set(status.UPS.LineVoltage)
+	metrics.PowerMaximumLineVoltage.WithLabelValues(identity...).Set(status.UPS.MaximumLineVoltage)
+	metrics.PowerMinimumLineVoltage.WithLabelValues(identity...).Set(status.UPS.MinimumLineVoltage)
+	metrics.PowerLineFrequency.WithLabelValues(identity...).Set(status.UPS.LineFrequency)
+	metrics.PowerOutputVoltage.WithLabelValues(identity...).Set(status.UPS.OutputVoltage)
+	metrics.PowerLoadPercent.WithLabelValues(identity...).Set(status.UPS.LoadPercent)
 	slog.Debug("Updated the power metrics")
 
 	// Update battery metrics
-	metrics.BatteryExpectVoltage.WithLabelValues().Set(status.UPS.Expect.BatteryOutputVoltage)
-	metrics.BatteryActualVoltage.WithLabelValues().Set(status.UPS.Battery.OutputVoltage)
-	metrics.BatteryTimeSpentLatestSeconds.WithLabelValues().Set(status.Daemon.Battery.TimeSpent.Current)
-	metrics.BatteryTimeSpentTotalSeconds.WithLabelValues().Set(status.Daemon.Battery.TimeSpent.Total)
-	metrics.BatteryRemainingChargePercent.WithLabelValues().Set(status.UPS.Battery.ChargePercent)
-	metrics.BatteryRemainingTimeMinutes.WithLabelValues().Set(status.UPS.Battery.RemainingRuntimeMinutes)
-	metrics.BatteryLowThreshold.WithLabelValues().Set(status.UPS.Battery.LowBatterySignalThreshold)
-	metrics.BatteryCount.WithLabelValues().Set(status.UPS.Battery.ExternalCount)
+	metrics.BatteryExpectVoltage.WithLabelValues(identity...).Set(status.UPS.Expect.BatteryOutputVoltage)
+	metrics.BatteryActualVoltage.WithLabelValues(identity...).Set(status.UPS.Battery.OutputVoltage)
+	metrics.BatteryTimeSpentLatestSeconds.WithLabelValues(identity...).Set(status.Daemon.Battery.TimeSpent.Current)
+	metrics.BatteryTimeSpentTotalSeconds.WithLabelValues(identity...).Set(status.Daemon.Battery.TimeSpent.Total)
+	metrics.BatteryRemainingChargePercent.WithLabelValues(identity...).Set(status.UPS.Battery.ChargePercent)
+	metrics.BatteryRemainingTimeMinutes.WithLabelValues(identity...).Set(status.UPS.Battery.RemainingRuntimeMinutes)
+	metrics.BatteryLowThreshold.WithLabelValues(identity...).Set(status.UPS.Battery.LowBatterySignalThreshold)
+	metrics.BatteryCount.WithLabelValues(identity...).Set(status.UPS.Battery.ExternalCount)
 	slog.Debug("Updated the battery metrics")
 
 	// Update daemon metrics
-	metrics.DaemonRemainingChargePercent.WithLabelValues().Set(status.Daemon.Configuration.MinimumBatteryChargePercent)
-	metrics.DaemonRemainingTimeMinutes.WithLabelValues().Set(status.Daemon.Configuration.MinimumBatteryRemainingRuntimeMinutes)
-	metrics.DaemonTimeoutMinutes.WithLabelValues().Set(status.Daemon.Configuration.MaximumTimeoutMinutes)
-	metrics.DaemonTransferCount.WithLabelValues().Set(status.Daemon.Battery.Transfer.Total)
-	metrics.DaemonStartTimestamp.WithLabelValues().Set(float64(status.Daemon.StartupTime.Unix()))
+	metrics.DaemonRemainingChargePercent.WithLabelValues(identity...).Set(status.Daemon.Configuration.MinimumBatteryChargePercent)
+	metrics.DaemonRemainingTimeMinutes.WithLabelValues(identity...).Set(status.Daemon.Configuration.MinimumBatteryRemainingRuntimeMinutes)
+	metrics.DaemonTimeoutMinutes.WithLabelValues(identity...).Set(status.Daemon.Configuration.MaximumTimeoutMinutes)
+	metrics.DaemonTransferCount.WithLabelValues(identity...).Set(status.Daemon.Battery.Transfer.Total)
+	metrics.DaemonStartTimestamp.WithLabelValues(identity...).Set(float64(status.Daemon.StartupTime.Unix()))
 	slog.Debug("Updated the daemon metrics")
 
 	// Disconnect message for clarity, this is actually done by the defer statement

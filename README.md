@@ -44,11 +44,21 @@ docker container run \
 
 ## 📊 Metrics
 
-A metric is not exposed until the first status has been successfully fetched from the Network Information Server. If a later fetch fails, a warning is logged and the metrics keep their last known values until the next successful fetch.
+All metrics are prefixed with `apcups_`.
+
+**A metric is not exposed until the first status has been successfully fetched from the Network Information Server. If a later fetch fails, a warning is logged and the metrics keep their last known values until the next successful fetch.**
 
 ### 📡 Device Status
 
 * `ups_status`: Current status of the UPS (`1`: online, `2`: on battery, `-1`: any other status).
+	* `firmware`: Firmware revision of the UPS.
+	* `version`: Version of the `apcupsd` daemon.
+	* `driver`: Communication driver used by the daemon.
+	* `cable`: Type of cable the UPS is connected with (`UPSCABLE`).
+	* `mode`: Mode the daemon is operating in (`UPSMODE`).
+	* `sense`: Sensitivity of the UPS to line voltage fluctuations.
+	* `manufactured`: Date the UPS was manufactured (`YYYY-MM-DD`), empty if not reported.
+	* `battery_replaced`: Date the batteries were last replaced (`YYYY-MM-DD`), empty if not reported.
 * `ups_temperature_celsius`: Current internal temperature of the UPS in degrees Celsius.
 
 ### 🔌 Power
@@ -82,6 +92,13 @@ These come from the `apcupsd` daemon's configuration, not from the UPS itself.
 * `ups_daemon_timeout_minutes`: Maximum time in minutes on battery before the daemon shuts down the system, `0` if disabled (`TIMEOUT`).
 * `ups_daemon_transfer_count`: Number of transfers to battery since the daemon started.
 * `ups_daemon_start_timestamp`: Unix timestamp of when the daemon was started.
+
+### Labels
+
+* `name`: Name of the UPS, from the EEPROM or the `UPSNAME` directive in the configuration file.
+* `model`: Model of the UPS.
+* `serial`: Serial number of the UPS.
+* `hostname`: Hostname of the system running the daemon.
 
 ## ⚙️ Configuration
 

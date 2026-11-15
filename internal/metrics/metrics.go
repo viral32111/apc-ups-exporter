@@ -9,8 +9,13 @@ const (
 )
 
 var (
+	IDENTITY_LABELS = []string{"name", "model", "serial", "hostname"}
+	STATUS_LABELS   = append(append([]string{}, IDENTITY_LABELS...), "firmware", "version", "driver", "cable", "mode", "sense", "manufactured", "battery_replaced")
+)
+
+var (
 	// Status (as number) - STATUS
-	Status = NewGauge("", "status", "The current status.")
+	Status = newGauge("", "status", "The current status.", STATUS_LABELS)
 
 	// Current internal temperature (as celsius) - ITEMP - SmartUPS X 3000
 	Temperature = NewGauge("", "temperature_celsius", "The current internal temperature of the UPS.")
@@ -80,12 +85,16 @@ var (
 )
 
 func NewGauge(subsystem string, name string, help string) *prometheus.GaugeVec {
+	return newGauge(subsystem, name, help, IDENTITY_LABELS)
+}
+
+func newGauge(subsystem string, name string, help string, labels []string) *prometheus.GaugeVec {
 	return prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Namespace: METRICS_NAMESPACE,
 		Subsystem: subsystem,
 		Name:      name,
 		Help:      help,
-	}, nil)
+	}, labels)
 }
 
 func Register(registry *prometheus.Registry) {
