@@ -5,7 +5,7 @@ import (
 )
 
 const (
-	METRICS_NAMESPACE = "ups"
+	METRICS_NAMESPACE = "apcups"
 )
 
 var (

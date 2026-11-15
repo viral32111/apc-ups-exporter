@@ -50,7 +50,7 @@ All metrics are prefixed with `apcups_`.
 
 ### 📡 Device Status
 
-* `ups_status`: Current status of the UPS (`1`: online, `2`: on battery, `-1`: any other status).
+* `apcups_status`: Current status of the UPS (`1`: online, `2`: on battery, `-1`: any other status).
 	* `firmware`: Firmware revision of the UPS.
 	* `version`: Version of the `apcupsd` daemon.
 	* `driver`: Communication driver used by the daemon.
@@ -59,39 +59,39 @@ All metrics are prefixed with `apcups_`.
 	* `sense`: Sensitivity of the UPS to line voltage fluctuations.
 	* `manufactured`: Date the UPS was manufactured (`YYYY-MM-DD`), empty if not reported.
 	* `battery_replaced`: Date the batteries were last replaced (`YYYY-MM-DD`), empty if not reported.
-* `ups_temperature_celsius`: Current internal temperature of the UPS in degrees Celsius.
+* `apcups_temperature_celsius`: Current internal temperature of the UPS in degrees Celsius.
 
 ### 🔌 Power
 
-* `ups_power_input_expect_voltage`: Input voltage the UPS is configured to expect, in volts.
-* `ups_power_output_maximum_wattage`: Maximum power the UPS is designed to supply, in watts.
-* `ups_power_line_voltage`: Current line voltage in volts.
-* `ups_power_line_maximum_voltage`: Maximum line voltage in volts since the last status.
-* `ups_power_line_minimum_voltage`: Minimum line voltage in volts since the last status.
-* `ups_power_line_frequency_hertz`: Current line frequency in hertz.
-* `ups_power_output_voltage`: Voltage the UPS is currently supplying to your equipment, in volts.
-* `ups_power_load_percent`: Load on the UPS as a percentage of its capacity, as estimated by the UPS.
+* `apcups_power_input_expect_voltage`: Input voltage the UPS is configured to expect, in volts.
+* `apcups_power_output_maximum_wattage`: Maximum power the UPS is designed to supply, in watts.
+* `apcups_power_line_voltage`: Current line voltage in volts.
+* `apcups_power_line_maximum_voltage`: Maximum line voltage in volts since the last status.
+* `apcups_power_line_minimum_voltage`: Minimum line voltage in volts since the last status.
+* `apcups_power_line_frequency_hertz`: Current line frequency in hertz.
+* `apcups_power_output_voltage`: Voltage the UPS is currently supplying to your equipment, in volts.
+* `apcups_power_load_percent`: Load on the UPS as a percentage of its capacity, as estimated by the UPS.
 
 ### 🔋 Battery
 
-* `ups_battery_output_expect_voltage`: Nominal output voltage of the battery, in volts.
-* `ups_battery_output_actual_voltage`: Current output voltage of the battery in volts.
-* `ups_battery_time_spent_latest_seconds`: Time in seconds spent on battery during the current outage, or `0` if on mains power.
-* `ups_battery_time_spent_total_seconds`: Total time in seconds spent on battery since the daemon started.
-* `ups_battery_remaining_charge_percent`: Remaining charge of the battery as a percentage.
-* `ups_battery_remaining_time_minutes`: Remaining runtime on battery in minutes, as estimated by the UPS.
-* `ups_battery_low_threshold_minutes`: Remaining runtime in minutes below which the UPS signals a low battery, which makes the daemon force an immediate shutdown.
-* `ups_battery_count`: Number of external batteries configured, which helps the UPS estimate the remaining runtime more accurately.
+* `apcups_battery_output_expect_voltage`: Nominal output voltage of the battery, in volts.
+* `apcups_battery_output_actual_voltage`: Current output voltage of the battery in volts.
+* `apcups_battery_time_spent_latest_seconds`: Time in seconds spent on battery during the current outage, or `0` if on mains power.
+* `apcups_battery_time_spent_total_seconds`: Total time in seconds spent on battery since the daemon started.
+* `apcups_battery_remaining_charge_percent`: Remaining charge of the battery as a percentage.
+* `apcups_battery_remaining_time_minutes`: Remaining runtime on battery in minutes, as estimated by the UPS.
+* `apcups_battery_low_threshold_minutes`: Remaining runtime in minutes below which the UPS signals a low battery, which makes the daemon force an immediate shutdown.
+* `apcups_battery_count`: Number of external batteries configured, which helps the UPS estimate the remaining runtime more accurately.
 
 ### 🖥️ Daemon
 
 These come from the `apcupsd` daemon's configuration, not from the UPS itself.
 
-* `ups_daemon_remaining_charge_percent`: Remaining battery charge percentage below which the daemon shuts down the system (`BATTERYLEVEL`).
-* `ups_daemon_remaining_time_minutes`: Remaining runtime in minutes at or below which the daemon shuts down the system (`MINUTES`).
-* `ups_daemon_timeout_minutes`: Maximum time in minutes on battery before the daemon shuts down the system, `0` if disabled (`TIMEOUT`).
-* `ups_daemon_transfer_count`: Number of transfers to battery since the daemon started.
-* `ups_daemon_start_timestamp`: Unix timestamp of when the daemon was started.
+* `apcups_daemon_remaining_charge_percent`: Remaining battery charge percentage below which the daemon shuts down the system (`BATTERYLEVEL`).
+* `apcups_daemon_remaining_time_minutes`: Remaining runtime in minutes at or below which the daemon shuts down the system (`MINUTES`).
+* `apcups_daemon_timeout_minutes`: Maximum time in minutes on battery before the daemon shuts down the system, `0` if disabled (`TIMEOUT`).
+* `apcups_daemon_transfer_count`: Number of transfers to battery since the daemon started.
+* `apcups_daemon_start_timestamp`: Unix timestamp of when the daemon was started.
 
 ### Labels
 
