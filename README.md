@@ -15,7 +15,7 @@ I test this against my [APC Back-UPS 850VA (BE850G2-UK)](https://www.apc.com/sho
 
 ## 📥 Usage
 
-Download the [latest release](https://github.com/viral32111/apc-ups-exporter/releases/latest) for your platform. There are prebuilt binaries for Linux and Windows, covering both 32-bit and 64-bit architectures of x86 and ARM. There are additional Linux builds to accommodate glibc and musl systems.
+Download the [latest release](https://github.com/viral32111/apc-ups-exporter/releases/latest) for your platform. There are prebuilt binaries for Linux and Windows, covering both 32-bit and 64-bit architectures of x86 and ARM. **Linux builds are static with no libc dependency, thus work on both glibc & musl systems.**
 
 The utility does not expect any command-line arguments. There are sensible defaults in place, so it *should* run without any configuration. However, functionality can be changed using the optional command-line flags below.
 
@@ -32,10 +32,15 @@ Use the `--help` (`-h`) flag for more information.
 
 ### 🐳 Docker
 
-There are [Docker images](https://github.com/users/viral32111/packages/container/package/carbon-intensity-exporter) available for Linux, with variants for glibc (Ubuntu) and musl (Alpine Linux):
+There is a Docker image for Linux at [`ghcr.io/viral32111/apc-ups-exporter`](https://github.com/users/viral32111/packages/container/package/apc-ups-exporter). Please choose the appropriate tag for your use case:
 
- * `ghcr.io/viral32111/carbon-intensity-exporter:1.2-musl`
- * `ghcr.io/viral32111/carbon-intensity-exporter:1.2-glibc`
+| Tag | New features? | Bug fixes? | Breaking changes? | Notes |
+| --- | --- | --- | --- | --- |
+| `:1` | Yes | Yes | No | Recommended for short-term trials. |
+| `:1.2` | No | Yes | No | Recommended for long-term stability. |
+| `:1.2.1` | No | No | No | Not recommended unless dependent on a bug. |
+| `:main` | Yes | Yes | Yes | Not recommended unless actively testing. |
+| `:latest` | Yes | Yes | Yes | Not recommended unless actively testing. |
 
 ## 🖼️ Examples
 
@@ -107,27 +112,20 @@ Run the application with `go run ./source/`.
 
 ## 🛠️ Building
 
-Run the relevant build command below, assuming you're on a Linux 64-bit (glibc) system.
+Run the relevant build command below, assuming you're on a Linux system.
 
-### Linux 64-bit (glibc)
-
-```bash
-GOOS=linux GOARCH=amd64 \
-	go build -o apc-ups-exporter-v0.0.0-linux-amd64-glibc ./source/
-```
-
-### Linux 64-bit (musl)
+### Linux 64-bit
 
 ```bash
-CC=x86_64-linux-musl-gcc CXX=x86_64-linux-musl-g++ CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
-	go build -o apc-ups-exporter-v0.0.0-linux-amd64-musl ./source/
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 \
+	go build -v -ldflags="-s -w -X main.VERSION=0.0.0" -o apc-ups-exporter-v0.0.0-linux-amd64 ./source/
 ```
 
 ### Windows 64-bit
 
 ```bash
 GOOS=windows GOARCH=amd64 \
-	go build -o apc-ups-exporter-v0.0.0-windows-amd64.exe ./source/
+	go build -v -ldflags="-s -w -X main.VERSION=0.0.0" -o apc-ups-exporter-v0.0.0-windows-amd64.exe ./source/
 ```
 
 ## ⚖️ License
